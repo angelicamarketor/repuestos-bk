@@ -1,0 +1,243 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── CATÁLOGO ───────────────────────────────────────────────
+
+model Category {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  description String?
+  imageUrl    String?
+  sortOrder   Int       @default(0)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("categories")
+}
+
+model Brand {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  name      String
+  logoUrl   String?
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@map("brands")
+}
+
+model Product {
+  id          String           @id @default(cuid())
+  slug        String           @unique
+  name        String
+  description String?
+  sku         String           @unique
+  categoryId  String
+  brandId     String
+  images      String[]
+  specs       Json             @default("{}")
+  isActive    Boolean          @default(true)
+  isFeatured  Boolean          @default(false)
+  category    Category         @relation(fields: [categoryId], references: [id])
+  brand       Brand            @relation(fields: [brandId], references: [id])
+  variants    ProductVariant[]
+  fitments    VehicleFitment[]
+  orderItems  OrderItem[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@map("products")
+}
+
+model ProductVariant {
+  id          String      @id @default(cuid())
+  productId   String
+  name        String
+  productType ProductType
+  price       Int
+  compareAt   Int?
+  sku         String      @unique
+  isActive    Boolean     @default(true)
+  product     Product     @relation(fields: [productId], references: [id])
+  stock       Stock?
+  orderItems  OrderItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@map("product_variants")
+}
+
+enum ProductType {
+  ORIGINAL
+  ALTERNO
+  GENERICO
+}
+
+model VehicleFitment {
+  id        String   @id @default(cuid())
+  productId String
+  brand     String
+  model     String
+  yearFrom  Int
+  yearTo    Int
+  notes     String?
+  product   Product  @relation(fields: [productId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([brand, model, yearFrom, yearTo])
+  @@map("vehicle_fitments")
+}
+
+// ─── INVENTARIO ─────────────────────────────────────────────
+
+model Stock {
+  id        String         @id @default(cuid())
+  variantId String         @unique
+  quantity  Int            @default(0)
+  reserved  Int            @default(0)
+  lowStock  Int            @default(5)
+  variant   ProductVariant @relation(fields: [variantId], references: [id])
+  updatedAt DateTime       @updatedAt
+
+  @@map("stock")
+}
+
+model InventoryReservation {
+  id        String            @id @default(cuid())
+  variantId String
+  orderId   String
+  quantity  Int
+  expiresAt DateTime
+  status    ReservationStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+
+  @@index([orderId])
+  @@index([expiresAt])
+  @@map("inventory_reservations")
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  RELEASED
+  EXPIRED
+}
+
+// ─── PEDIDOS ────────────────────────────────────────────────
+
+model Order {
+  id              String      @id @default(cuid())
+  orderNumber     String      @unique
+  email           String
+  status          OrderStatus @default(PENDING)
+  subtotal        Int
+  shippingCost    Int         @default(1200000)
+  discount        Int         @default(0)
+  total           Int
+  couponCode      String?
+  shippingAddress Json
+  notes           String?
+  items           OrderItem[]
+  payment         Payment?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([email])
+  @@index([status])
+  @@map("orders")
+}
+
+enum OrderStatus {
+  PENDING
+  PAYMENT_PENDING
+  PAID
+  PREPARING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+model OrderItem {
+  id             String         @id @default(cuid())
+  orderId        String
+  productId      String
+  variantId      String
+  name           String
+  variant        String
+  price          Int
+  quantity       Int
+  subtotal       Int
+  order          Order          @relation(fields: [orderId], references: [id])
+  product        Product        @relation(fields: [productId], references: [id])
+  productVariant ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@map("order_items")
+}
+
+// ─── PAGOS ──────────────────────────────────────────────────
+
+model Payment {
+  id             String        @id @default(cuid())
+  orderId        String        @unique
+  wompiId        String?       @unique
+  method         PaymentMethod
+  status         PaymentStatus @default(PENDING)
+  amount         Int
+  currency       String        @default("COP")
+  idempotencyKey String        @unique
+  wompiReference String?
+  wompiData      Json?
+  paidAt         DateTime?
+  order          Order         @relation(fields: [orderId], references: [id])
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@map("payments")
+}
+
+enum PaymentMethod {
+  CARD
+  NEQUI
+  PSE
+  CASH_ON_DELIVERY
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  APPROVED
+  DECLINED
+  VOIDED
+  ERROR
+}
+
+// ─── CUPONES ────────────────────────────────────────────────
+
+model Coupon {
+  id        String     @id @default(cuid())
+  code      String     @unique
+  type      CouponType
+  value     Int
+  minOrder  Int?
+  maxUses   Int?
+  usedCount Int        @default(0)
+  expiresAt DateTime?
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+
+  @@map("coupons")
+}
+
+enum CouponType {
+  PERCENTAGE
+  FIXED_AMOUNT
+}
