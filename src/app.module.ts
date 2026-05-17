@@ -5,6 +5,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter'
 import { AppController } from './app.controller'
 import { AppService } from './app.service'
 import { PrismaModule } from './prisma/prisma.module'
+import { CatalogModule } from './modules/catalog/catalog.module'
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { PrismaModule } from './prisma/prisma.module'
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }]),
     EventEmitterModule.forRoot(),
     PrismaModule,
+    CatalogModule,
   ],
   controllers: [AppController],
   providers: [AppService],
